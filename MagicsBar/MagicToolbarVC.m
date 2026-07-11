@@ -233,6 +233,7 @@ static MagicToolbarVC* sharedbar;
     __weak typeof(self) weakSelf = self;
     spotVC.complete = ^(UIImage* image, NSString* zipPath){
         if (zipPath) {
+            self.videoPath = zipPath;
             [self newEffect:zipPath];
         }
         [weakSelf.superVC dismissViewControllerAnimated:YES completion:nil];
@@ -288,7 +289,8 @@ static MagicToolbarVC* sharedbar;
         [btn addSubview:self.rimImageView];
         NSLog(@"清空=============%@",self.videoPlayerHandlerExt);
         [self clear];
-        
+        self.videoPath = nil;
+
         if(self.delegate && [self.delegate respondsToSelector:@selector(didSelectEffect:)]){
             [self.delegate didSelectEffect:nil];
         }
@@ -302,7 +304,7 @@ static MagicToolbarVC* sharedbar;
             NSString* dataPath = [self getDataFile:path];
             if (dataPath) {
                 dataPath = [path stringByAppendingFormat:@"/%@",dataPath];
-//                self.videoPath = dataPath;
+                self.videoPath = dataPath;
                 if(self.delegate && [self.delegate respondsToSelector:@selector(didSelectEffect:)]){
                     [self.delegate didSelectEffect:dataPath];
                 }
@@ -380,6 +382,7 @@ static MagicToolbarVC* sharedbar;
 
 #pragma mark - 叠加效果
 - (void)addEffectWithPath:(NSString *)path{
+    self.videoPath = path;
     [self newEffect:path];
 }
 
@@ -503,7 +506,12 @@ static MagicToolbarVC* sharedbar;
 - (void)applicationDidBecomeActive:(NSNotification *)notification {
 //    NSLog(@"toolbarVC ==== 收到进前后台消息");
 
-    [self newEffect:self.videoPath];
+    // 仅在退到后台前确实有选中的特效时才恢复。
+    // 否则会给相机挂上一个空路径的处理代理，导致人脸追踪与渲染管线
+    // 在没有任何魔贴时也对每一帧持续运算，造成 CPU/GPU 空转、发热耗电。
+    if (self.videoPath.length > 0) {
+        [self newEffect:self.videoPath];
+    }
 }
 
 #pragma mark - 缓存读取与清除
